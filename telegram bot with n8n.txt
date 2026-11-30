@@ -1,0 +1,477 @@
+زارش مهندسی ربات موزیک تلگرام — پیاده‌سازی MVP با n8n
+نسخه ۱.۰ · ۱۸ نوامبر ۲۰۲۶ · وضعیت: آماده برای ارسال به ChatGPT / DeepSeek
+نحوه‌ی استفاده: کل سند را در AI بچسبان، ولی از AI بخواه هر workflow را جداگانه بسازد، نه کل پروژه را یک‌جا. پرامپت آماده در بخش ۱۱ است. خروجی JSON تولیدشده توسط AI برای n8n معمولاً نیاز به اصلاح دارد (نسخه‌ی نود، credentialها)؛ پس برای هر workflow ابتدا «تنظیمات گام‌به‌گام نودها» بخواه و بعد JSON.
+۱. حکم فنی
+n8n برای MVP این ربات عملی است، ولی «راحت» نیست و چند بخش‌اش سخت‌تر از کد نوشتن است. سه نکته در مستندات رسمی n8n بررسی شد:
+1.  Telegram Trigger رویدادهای message، callback_query، inline_query و chosen_inline_result را پشتیبانی می‌کند. گزینه‌ی * شامل Chat Member و Message Reaction نمی‌شود.
+2.  برای هر بات فقط یک Telegram Trigger می‌تواند فعال باشد. پس معماری Router (یک workflow ورودی + چند sub-workflow) اجباری است.
+3.  نود Telegram عملیات Callback → Answer Inline Query دارد، ولی حداکثر ۵۰ نتیجه می‌پذیرد و تنها فیلد اضافه‌اش Cache Time است. next_offset و is_personal ندارد؛ برای آن‌ها از HTTP Request (متد answerInlineQuery) استفاده کن.
+تفاوت با نسخه‌ی کدنویسی (aiogram)
+موضوع
+aiogram
+n8n
+دریافت آپدیت
+Polling؛ بدون دامنه
+Webhook؛ نیاز به آدرس HTTPS عمومی
+اجرای لوکال
+ساده (فقط پروکسی)
+فقط با تونل (ngrok / cloudflared) یا روی سرور
+FSM (فرم چندمرحله‌ای)
+داخلی
+باید با ستون state در دیتابیس بسازی
+کیبورد داینامیک
+کد
+نود Telegram برای دکمه‌های متغیر کافی نیست؛ HTTP Request
+هر کلید inline
+یک تابع
+یک execution (حجم لاگ بالا؛ باید prune شود)
+تست و نسخه‌بندی
+Git + pytest
+export JSON به Git؛ بدون unit test
+سرعت پاسخ inline
+سریع
+سربار n8n؛ باید اندازه‌گیری شود
+فاز ۰ (Spike) قبل از هر چیز: تصمیم Go/No-Go
+یک روز وقت بگذار و فقط این سه چیز را روی سرور واقعی تست کن:
+1.  inline_query به n8n می‌رسد و با نتیجه‌ی InlineQueryResultCachedAudio از PostgreSQL پاسخ داده می‌شود، در کمتر از حدود ۲ ثانیه.
+2.  chosen_inline_result (بعد از /setinlinefeedback در BotFather) به workflow می‌رسد.
+3.  انتخاب آهنگ در یک گروه واقعی، آن را درست ارسال می‌کند.
+اگر یکی از این‌ها شکست خورد، به نسخه‌ی aiogram برگرد (طراحی آن در سند قبلی هست). اگر هر سه موفق بود، ادامه بده.
+۲. دامنه‌ی MVP
+داخل MVP: ثبت‌نام خودکار با telegram id؛ آپلود/فوروارد موزیک به PV؛ تکمیل اطلاعات موزیک (عنوان، خواننده، نسخه‌ی اصلی/reverb/tuned و …)؛ جستجو در PV با نمایش نسخه‌ها و آپلودکننده‌ها؛ لایک؛ «آهنگ‌های من» با تعداد لایک و ارسال؛ جستجوی inline در هر گروه و چت؛ شمارش ارسال از طریق بات؛ تکمیل پروفایل (نام، فامیلی، شماره‌ی اختیاری) با امتیاز یک‌بار؛ دستورهای ادمین (۲ تا ۳ مالک: آمار، بن/آنبن، حذف موزیک)؛ بکاپ و هشدار خطا.
+خارج از MVP: لیست گروه‌های بات، گروه‌های مشترک، شمارش ریپلای/فوروارد در گروه، پنل وب، لیدربورد.
+موارد مبهم و پیش‌فرض‌ها (تا تأیید کارفرما): فایل تکراری (file_unique_id) → اولی مالک، دومی رد می‌شود؛ لیست نسخه‌ها ثابت + «سایر»؛ آمار فوروارد/ریپلای ← «تعداد ارسال از طریق بات»؛ شماره‌ی تلفن اختیاری با request_contact؛ امتیاز فقط در ledger ثبت می‌شود (کاربردش هنوز مشخص نیست)؛ آپلودکننده از لایک دیگران امتیاز نمی‌گیرد؛ زبان رابط فارسی؛ بات برای inline نیازی به ادمین بودن در گروه ندارد.
+۳. زیرساخت
+۳.۱ اجزا
+• n8n self-hosted با Docker Compose، روی VPS خارج از ایران (چون api.telegram.org در ایران معمولاً فیلتر است و Telegram باید بتواند به webhook تو برسد).
+• PostgreSQL: یک سرور، دو دیتابیس جدا: n8n (متادیتای خود n8n) و musicbot (داده‌ی پروژه).
+• Caddy (یا nginx) برای HTTPS خودکار با دامنه. Telegram فقط webhook با HTTPS معتبر و پورت‌های 443، 80، 88 یا 8443 را می‌پذیرد.
+• بکاپ: pg_dump با cron روی خود سرور (نه با نود Execute Command؛ در نسخه‌های جدید n8n ممکن است به‌صورت پیش‌فرض غیرفعال باشد).
+۳.۲ متغیرهای محیطی کلیدی n8n
+N8N_HOST=bot.yourdomain.com
+N8N_PROTOCOL=https
+WEBHOOK_URL=https://bot.yourdomain.com/
+GENERIC_TIMEZONE=Asia/Tehran
+N8N_ENCRYPTION_KEY=<رشته‌ی تصادفی بلند>
+DB_TYPE=postgresdb
+DB_POSTGRESDB_HOST=postgres
+DB_POSTGRESDB_DATABASE=n8n
+DB_POSTGRESDB_USER=...
+DB_POSTGRESDB_PASSWORD=...
+EXECUTIONS_DATA_SAVE_ON_SUCCESS=none
+EXECUTIONS_DATA_PRUNE=true
+EXECUTIONS_DATA_MAX_AGE=168
+درباره‌ی دو خط آخر: هر تایپ کاربر در inline یک execution می‌سازد. بدون SAVE_ON_SUCCESS=none و prune، دیتابیس n8n به‌سرعت پر می‌شود. نام دقیق متغیرها را با مستندات نسخه‌ی نصب‌شده‌ات چک کن.
+۳.۳ اجرای لوکال برای توسعه
+• روی لپ‌تاپ: docker compose up و یک تونل HTTPS (ngrok یا cloudflared). آدرس تونل را در WEBHOOK_URL بگذار. با هر تغییر آدرس تونل، workflow را یک‌بار غیرفعال/فعال کن تا webhook دوباره ثبت شود.
+• در ایران اتصال خروجی n8n به Telegram به پروکسی نیاز دارد و تونل‌ها هم ممکن است کند یا مسدود باشند. به همین دلیل پیشنهاد می‌شود از ابتدای فاز ۰ روی VPS کار کنی و لوکال را فقط برای ویرایش workflow استفاده کنی.
+• تست و پروداکشن: ورژن «Test URL» و «Production URL» webhook متفاوت است. بات واقعی فقط وقتی workflow Active باشد پاسخ می‌دهد.
+• مجوز: n8n تحت Sustainable Use License است. برای استفاده‌ی داخلی/کارفرمایی معمولاً مشکلی ندارد، ولی قبل از تحویل مجوز را برای مدل کسب‌وکار کارفرما بخوان.
+۴. معماری Workflowها (الگوی Router)
+WF-00  Router (تنها Telegram Trigger)
+ ├─ Normalize + Upsert User + Ban check
+ └─ Switch(update_type)
+     ├─ inline_query          → WF-10 Inline Search
+     ├─ chosen_inline_result  → WF-11 Track Send
+     ├─ callback_query        → Switch(prefix) → WF-20 Like / WF-21 Play / WF-22 Version / WF-23 Page / WF-90 Admin
+     └─ message
+         ├─ audio             → WF-30 Upload
+         ├─ contact           → WF-40 Profile
+         ├─ text /start       → WF-01 Start
+         ├─ text /my /profile /admin → هندلر مربوطه
+         ├─ user.state ≠ idle → WF-41 State Handler (فرم‌های متنی)
+         └─ سایر متن‌ها       → WF-25 PV Search
+WF-99  Error Handler (Error Trigger → پیام به ادمین)
+قواعد طراحی:
+• هر هندلر یک sub-workflow است که با نود Execute Workflow از Router صدا زده می‌شود. هر sub-workflow با نود Execute Workflow Trigger شروع می‌شود و فقط داده‌ی لازم (مثلاً tg_user_id، chat_id، payload) را می‌گیرد.
+• منطق دیتابیس تا حد ممکن در یک کوئری SQL (با CTE) انجام شود، نه چند نود پشت هم.
+• متن‌های فارسی در یک جدول texts یا یک نود Set مرکزی نگهداری شود تا تغییرشان آسان باشد.
+• callback_data حداکثر ۶۴ بایت است. قالب: like:123، play:123، ver:45:reverb، page:q:2.
+• برای فرم‌های متنی (ویرایش عنوان/خواننده، نام و فامیلی) در جدول users ستون‌های state و state_payload (jsonb) نگه‌دار؛ مقادیر state: idle، await_title، await_artist، await_first_name، await_last_name.
+۵. مدل داده (PostgreSQL، دیتابیس musicbot)
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+CREATE TABLE users (
+  id BIGSERIAL PRIMARY KEY,
+  telegram_id BIGINT UNIQUE NOT NULL,
+  username TEXT, first_name TEXT, last_name TEXT, phone TEXT,
+  role TEXT NOT NULL DEFAULT 'user',          -- user | admin
+  is_banned BOOLEAN NOT NULL DEFAULT FALSE,
+  profile_completed BOOLEAN NOT NULL DEFAULT FALSE,
+  state TEXT NOT NULL DEFAULT 'idle',
+  state_payload JSONB NOT NULL DEFAULT '{}',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE tracks (
+  id BIGSERIAL PRIMARY KEY,
+  uploader_id BIGINT NOT NULL REFERENCES users(id),
+  file_id TEXT NOT NULL,
+  file_unique_id TEXT UNIQUE NOT NULL,
+  title TEXT NOT NULL DEFAULT '',
+  artist TEXT NOT NULL DEFAULT '',
+  version TEXT NOT NULL DEFAULT 'original',   -- original|reverb|slowed|sped_up|remix|live|other
+  duration INT,
+  status TEXT NOT NULL DEFAULT 'draft',       -- draft | active | deleted
+  search_text TEXT NOT NULL DEFAULT '',
+  like_count INT NOT NULL DEFAULT 0,
+  send_count INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX ix_tracks_trgm ON tracks USING GIN (search_text gin_trgm_ops);
+
+CREATE TABLE track_likes (
+  track_id BIGINT REFERENCES tracks(id) ON DELETE CASCADE,
+  user_id BIGINT REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (track_id, user_id)
+);
+
+CREATE TABLE track_sends (
+  id BIGSERIAL PRIMARY KEY,
+  track_id BIGINT REFERENCES tracks(id),
+  user_id BIGINT REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE points_ledger (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id),
+  amount INT NOT NULL,
+  reason TEXT NOT NULL,
+  idem_key TEXT UNIQUE NOT NULL,              -- مثلا profile:42
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE admin_log (
+  id BIGSERIAL PRIMARY KEY,
+  admin_id BIGINT NOT NULL REFERENCES users(id),
+  action TEXT NOT NULL, target TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+نکته: آهنگ تا زمانی که status = 'draft' است در جستجو و inline نمایش داده نمی‌شود. فقط پس از تأیید کاربر active می‌شود.
+۶. نودها به تفکیک Workflow
+قالب هر ردیف: نود → نوع → کار. در همه‌ی Postgresها از Execute Query با پارامتر (Query Parameters) استفاده کن، نه الحاق رشته.
+WF-00 Router
+#
+نود
+نوع
+کار
+1
+Telegram Trigger
+Telegram Trigger
+Updates: message، callback_query، inline_query، chosen_inline_result
+2
+Normalize
+Code (JS)
+استخراج فیلدهای یکدست: update_type، tg_user_id، chat_id، username، text، audio (file_id، file_unique_id، title، performer، duration)، contact، callback_data، callback_id، inline_query_id، query، offset، result_id
+3
+Upsert User
+Postgres
+INSERT ... ON CONFLICT (telegram_id) DO UPDATE SET username=EXCLUDED.username RETURNING id, role, is_banned, state, state_payload
+4
+Is Banned?
+IF
+اگر is_banned درست بود: برای inline پاسخ خالی؛ برای بقیه پیام «دسترسی شما مسدود است» و پایان
+5
+Route by Type
+Switch
+update_type را به چهار شاخه تقسیم می‌کند
+6
+Route Callback
+Switch
+روی پیشوند callback_data (like: / play: / ver: / page: / adm:)
+7
+Route Message
+Switch
+به ترتیب: audio، contact، متن شروع‌شونده با /، state != idle، بقیه متن‌ها
+8
+Call WF-xx
+Execute Workflow
+صدا زدن sub-workflow مربوطه
+نمونه‌ی کد Normalize (ساده‌شده):
+const u = $input.first().json;
+const msg = u.message, cb = u.callback_query, iq = u.inline_query, ch = u.chosen_inline_result;
+let type = msg ? 'message' : cb ? 'callback_query' : iq ? 'inline_query' : 'chosen_inline_result';
+const from = (msg || cb || iq || ch).from;
+return [{ json: {
+  update_type: type,
+  tg_user_id: from.id,
+  username: from.username || null,
+  chat_id: msg ? msg.chat.id : cb ? cb.message?.chat.id : null,
+  text: msg?.text || null,
+  audio: msg?.audio || null,
+  contact: msg?.contact || null,
+  callback_id: cb?.id || null,
+  callback_data: cb?.data || null,
+  message_id: cb?.message?.message_id || msg?.message_id || null,
+  inline_query_id: iq?.id || null,
+  query: iq?.query ?? null,
+  offset: iq?.offset ?? '',
+  result_id: ch?.result_id || null,
+}}];
+WF-01 Start
+Telegram (Send Message با Reply Keyboard: «🔎 جستجو»، «🎵 آهنگ‌های من»، «👤 پروفایل») ← پیام خوش‌آمد. اگر کاربر جدید بود، متن راهنما اضافه می‌شود.
+WF-30 Upload (آپلود/فوروارد آهنگ)
+#
+نود
+کار
+1
+Execute Workflow Trigger
+ورودی: user_id، chat_id، audio
+2
+Check Duplicate (Postgres)
+SELECT id, uploader_id FROM tracks WHERE file_unique_id=$1
+3
+IF Duplicate
+اگر هست: پیام «این آهنگ قبلاً ثبت شده» و پایان
+4
+Insert Draft (Postgres)
+INSERT INTO tracks (uploader_id,file_id,file_unique_id,title,artist,duration,status) VALUES (...) RETURNING id (عنوان/خواننده از متادیتای تلگرام)
+5
+Ask Version (HTTP Request)
+sendMessage با reply_markup شامل دکمه‌های ver:{id}:original ... ver:{id}:other (۷ نسخه)
+WF-22 Version Selected و تأیید
+1.  Postgres: UPDATE tracks SET version=$2 WHERE id=$1 AND uploader_id=$3 RETURNING *
+2.  HTTP Request editMessageText: «عنوان: … | خواننده: … | نسخه: …» با دو دکمه: ok:{id} (تأیید) و edit:{id} (ویرایش).
+3.  اگر edit:: UPDATE users SET state='await_title', state_payload='{"track_id":..}'، سپس درخواست عنوان جدید. WF-41 (State Handler) عنوان را می‌گیرد، سپس await_artist.
+4.  اگر ok: یک کوئری CTE: فعال‌سازی آهنگ، ساخت search_text (lowercase + trim عنوان و خواننده)، ثبت امتیاز آپلود (ledger با ON CONFLICT (idem_key) DO NOTHING)، و بازگرداندن file_id.
+5.  HTTP Request copyMessage به کانال بکاپ خصوصی (BACKUP_CHANNEL_ID در n8n Credential/Variable).
+6.  Telegram Send Message: «✅ ثبت شد».
+WF-25 PV Search (جستجو در چت خصوصی)
+#
+نود
+کار
+1
+Search (Postgres)
+کوئری زیر
+2
+Build Page (Code)
+ساخت متن لیست ۵تایی و JSON دکمه‌ها (play:{id}، page:{q}:{n})
+3
+Send Page (HTTP Request)
+sendMessage با reply_markup داینامیک
+SELECT id, title, artist, version, like_count, send_count,
+       (SELECT username FROM users u WHERE u.id = t.uploader_id) AS uploader
+FROM tracks t
+WHERE status='active' AND (
+  search_text ILIKE $1 || '%' OR search_text ILIKE '%' || $1 || '%'
+  OR similarity(search_text, $1) > 0.25
+)
+ORDER BY (search_text ILIKE $1 || '%') DESC, similarity(search_text,$1) DESC, like_count DESC
+LIMIT 5 OFFSET $2;
+کلیک روی دکمه‌ی play:{id} (WF-21): SELECT file_id ... ← Telegram Send Audio (با file_id) به‌همراه دکمه‌ی like:{id}.
+WF-20 Like
+یک کوئری CTE: درج در track_likes با ON CONFLICT DO NOTHING RETURNING، اگر درج شد like_count = like_count + 1، و ممنوعیت لایک به آهنگ خود با شرط uploader_id <> $user. سپس Telegram Answer Query (متن کوتاه «❤️ ثبت شد» یا «قبلاً لایک کرده‌اید») و HTTP Request editMessageReplyMarkup برای به‌روزرسانی شمارنده.
+WF-10 Inline Search — هسته‌ی پروژه
+#
+نود
+کار
+1
+Execute Workflow Trigger
+ورودی: inline_query_id، query، offset
+2
+Search (Postgres)
+مثل WF-25 اما LIMIT 50 OFFSET $offset؛ اگر query خالی است: پرطرفدارترین‌ها (ORDER BY send_count DESC)
+3
+Build Results (Code)
+ساخت آرایه‌ی نتایج و next_offset
+4
+Answer (HTTP Request)
+POST https://api.telegram.org/bot<TOKEN>/answerInlineQuery
+نمونه‌ی Build Results:
+const rows = $input.all().map(i => i.json);
+const offset = parseInt($('Execute Workflow Trigger').first().json.offset || '0', 10);
+const results = rows.map(r => ({
+  type: 'audio',
+  id: String(r.id),
+  audio_file_id: r.file_id,
+  caption: `${r.artist} – ${r.title} [${r.version}]`
+}));
+return [{ json: {
+  inline_query_id: $('Execute Workflow Trigger').first().json.inline_query_id,
+  results,
+  next_offset: rows.length === 50 ? String(offset + 50) : '',
+  cache_time: 10,
+  is_personal: false
+}}];
+نکته: نوع نتیجه‌ی کش‌شده در Bot API audio است و فیلد audio_file_id دارد؛ اگر file_id به نتیجه نرسید، در Postgres این ستون را برای همه‌ی ردیف‌ها بررسی کن. نمونه‌ی Body نود HTTP Request: JSON و مقدار ={{ $json }}.
+WF-11 Track Send
+Postgres (یک CTE): INSERT INTO track_sends(track_id,user_id) VALUES(result_id::bigint, user_id) + UPDATE tracks SET send_count=send_count+1. نیاز: /setinlinefeedback در BotFather روی ۱۰۰٪.
+WF-40 Profile و WF-41 State Handler
+1.  دکمه‌ی «👤 پروفایل» ← state='await_first_name'.
+2.  WF-41 براساس state مقدار را ذخیره می‌کند: first_name ← last_name ← پیام با دکمه‌ی Reply Keyboard از نوع request_contact («ارسال شماره» یا «رد کردن»).
+3.  هندلر contact: ذخیره‌ی phone فقط اگر contact.user_id با tg_user_id برابر باشد (جلوگیری از شماره‌ی جعلی).
+4.  پایان: profile_completed = true و ثبت امتیاز با idem_key = 'profile:'||user_id و ON CONFLICT DO NOTHING.
+5.  دکمه‌ی «انصراف» در هر مرحله، state='idle'.
+WF-90 Admin
+نود
+کار
+IF Admin
+بررسی role='admin' از نتیجه‌ی Router (نه فقط از متن پیام)
+Switch Command
+/stats، /ban <telegram_id>، /unban <id>، /del <track_id>، /delall <telegram_id>
+Postgres
+آمار: count(*) کاربران، آهنگ‌های active، مجموع send_count، مجموع لایک؛ حذف = UPDATE tracks SET status='deleted'
+Postgres
+ثبت در admin_log
+Telegram
+ارسال نتیجه
+ادمین‌ها با یک بار UPDATE users SET role='admin' WHERE telegram_id IN (...) تعریف می‌شوند (۲ تا ۳ نفر).
+WF-99 Error Handler
+Error Trigger ← Telegram Send Message به chat id مالک (نام workflow، نام نود، پیام خطا). در تنظیمات هر workflow، این را به‌عنوان Error Workflow انتخاب کن.
+۷. نکات حیاتی n8n برای این پروژه
+• پاسخ سریع به webhook: Telegram اگر پاسخ webhook را دیر بگیرد، آپدیت را دوباره می‌فرستد. کارهای سنگین را در Router نگذار.
+• Execute Workflow: وقتی «Wait for Sub-Workflow Completion» روشن باشد، Router تا پایان زیر‌workflow منتظر می‌ماند. برای inline آن را روشن نگه دار.
+• Credential: توکن بات فقط در Telegram Credential. برای HTTP Request از Credential نوع Header Auth یا متغیر محیطی استفاده کن، نه چسباندن توکن داخل URL در workflow.
+• تکرار آپدیت: برای عملیات حساس (امتیاز، لایک) تکیه‌ی اصلی روی قیدهای یکتای دیتابیس (PRIMARY KEY، idem_key) است نه منطق n8n.
+• ایمپورت JSON: AI معمولاً نسخه‌ی نودها را غلط می‌نویسد. بعد از import، هر نود را باز کن و credential و نسخه را اصلاح کن.
+• Export به Git: بعد از هر فاز workflowها را export و در ریپو commit کن (پوشه‌ی workflows/)؛ تنها بکاپ منطقی پروژه همین است.
+یادداشت اصلاحی: پیشوندهای کامل callback
+در Router (WF-00، نود Route Callback) این پیشوندها باید پوشش داده شوند: like: ، play: ، ver: ، ok: ، edit: ، page: ، adm:. دو پیشوند ok: و edit: برای مرحله‌ی تأیید آهنگ در WF-22 لازم‌اند.
+۸. فازبندی ساخت (چک‌لیست، حدود ۵ هفته)
+فاز ۰: Spike و تصمیم Go/No-Go (روز ۱)
+[ ] ۰.۱ VPS خارج از ایران، دامنه، و n8n با Docker Compose (حداقلی)
+[ ] ۰.۲ ساخت بات تست در BotFather؛ /setinline و /setinlinefeedback
+[ ] ۰.۳ یک workflow کوچک: Telegram Trigger (inline_query + chosen_inline_result) ← Postgres ← HTTP Request answerInlineQuery با ۳ آهنگ دستی
+[ ] ۰.۴ اندازه‌گیری زمان پاسخ و تست در یک گروه واقعی
+• خروجی/معیار: هر سه شرط بخش ۱ برقرار است. در غیر این صورت به aiogram برگرد.
+فاز ۱: زیرساخت پایدار (روز ۲–۴)
+[ ] ۱.۱ Compose نهایی: n8n + Postgres (دو دیتابیس) + Caddy با HTTPS
+[ ] ۱.۲ متغیرهای بخش ۳.۲، از جمله prune اجرا‌ها
+[ ] ۱.۳ ساخت credentialها (Telegram، Postgres) در n8n
+[ ] ۱.۴ اجرای SQL بخش ۵ و تأیید pg_trgm
+[ ] ۱.۵ ریپوی Git با پوشه‌ی workflows/ و sql/
+• خروجی: n8n روی دامنه‌ی HTTPS بالا است و به دیتابیس وصل است.
+فاز ۲: Router، ثبت‌نام و Start (روز ۵–۷)
+[ ] ۲.۱ WF-00 با Telegram Trigger و نود Normalize
+[ ] ۲.۲ Upsert User و بررسی بن
+[ ] ۲.۳ Switchهای اصلی (type، callback، message)
+[ ] ۲.۴ WF-01 Start با Reply Keyboard
+[ ] ۲.۵ WF-99 Error Handler وصل شود
+• خروجی: /start کاربر را در users ثبت می‌کند و منو نمایش می‌دهد.
+فاز ۳: آپلود، نسخه، تأیید (روز ۸–۱۴)
+[ ] ۳.۱ WF-30: دریافت audio، رد تکراری، ذخیره‌ی draft
+[ ] ۳.۲ ارسال دکمه‌های نسخه با HTTP Request
+[ ] ۳.۳ WF-22: ثبت نسخه، پیام تأیید/ویرایش
+[ ] ۳.۴ State Handler (WF-41) برای ویرایش عنوان و خواننده
+[ ] ۳.۵ فعال‌سازی آهنگ، search_text، امتیاز آپلود (ledger)
+[ ] ۳.۶ copyMessage به کانال بکاپ
+• خروجی: آهنگ را می‌فرستی، نسخه را انتخاب می‌کنی و با تأیید در دیتابیس active می‌شود.
+فاز ۴: جستجوی PV، پخش و لایک (روز ۱۵–۱۹)
+[ ] ۴.۱ WF-25 با کوئری جستجو (پیشوندی + trigram)
+[ ] ۴.۲ ساخت لیست و دکمه‌ها (Code) و ارسال با HTTP Request
+[ ] ۴.۳ WF-23: صفحه‌بندی با page:
+[ ] ۴.۴ WF-21: play: ← ارسال آهنگ با دکمه‌ی لایک
+[ ] ۴.۵ WF-20: لایک (یکتا، بدون لایک به آهنگ خود) و به‌روزرسانی شمارنده
+[ ] ۴.۶ «آهنگ‌های من» با تعداد لایک و ارسال
+• خروجی: جستجوی NF همه‌ی نسخه‌ها را نشان می‌دهد و لایک کار می‌کند.
+فاز ۵: Inline Mode (روز ۲۰–۲۴)
+[ ] ۵.۱ WF-10 کامل با ۵۰ نتیجه و next_offset
+[ ] ۵.۲ کوئری خالی: پرطرفدارترین‌ها
+[ ] ۵.۳ WF-11: شمارش ارسال از chosen_inline_result
+[ ] ۵.۴ تست در ۳ گروه و PV با ۳ حساب مختلف
+[ ] ۵.۵ اندازه‌گیری زمان پاسخ زیر بار (۲۰ کوئری پشت‌سرهم)
+• خروجی: در گروه @botname NF می‌زنی، آهنگ ارسال می‌شود و send_count بالا می‌رود.
+فاز ۶: پروفایل و امتیاز (روز ۲۵–۲۸)
+[ ] ۶.۱ WF-40 و WF-41: نام، فامیلی، شماره (اختیاری)
+[ ] ۶.۲ بررسی contact.user_id == tg_user_id
+[ ] ۶.۳ امتیاز یک‌باره با idem_key
+[ ] ۶.۴ دستور «امتیاز من»
+• خروجی: تکمیل مکرر پروفایل فقط یک‌بار امتیاز می‌دهد.
+فاز ۷: ادمین (روز ۲۹–۳۱)
+[ ] ۷.۱ WF-90 با بررسی نقش
+[ ] ۷.۲ آمار، بن/آنبن، حذف آهنگ و حذف همه‌ی آهنگ‌های کاربر
+[ ] ۷.۳ admin_log
+• خروجی: ادمین آمار را می‌بیند و بن/حذف روی inline و جستجو اثر می‌کند.
+فاز ۸: سخت‌سازی و تحویل (روز ۳۲–۳۵)
+[ ] ۸.۱ بکاپ روزانه‌ی pg_dump با cron و تست بازیابی
+[ ] ۸.۲ خروجی گرفتن از همه‌ی workflowها و commit در Git
+[ ] ۸.۳ تست کامل سناریوها با ۴ حساب
+[ ] ۸.۴ بررسی حجم دیتابیس n8n بعد از ۲۴ ساعت استفاده (prune کار می‌کند؟)
+[ ] ۸.۵ مستند کوتاه تحویل: آدرس‌ها، روش ری‌استارت، روش بکاپ، فهرست workflowها
+• خروجی: بات ۲۴ ساعته روی سرور با ادمین، خطایاب و بکاپ.
+۹. چک‌لیست دیپلوی
+[ ] توکن بات فقط در Credential؛ در JSON خروجی workflowها نیست
+[ ] N8N_ENCRYPTION_KEY ذخیره‌شده در جای امن (بدون آن credentialها بعد از بازسازی سرور باز نمی‌شوند)
+[ ] دسترسی ssh فقط با کلید؛ فایروال: فقط ۸۰ و ۴۴۳ و ssh
+[ ] پورت Postgres به بیرون باز نیست
+[ ] ورود به n8n با رمز قوی (و در صورت امکان 2FA)
+[ ] تمام workflowهای ورودی Active
+[ ] Error Workflow برای همه‌ی workflowها تنظیم شده
+[ ] prune اجرا‌ها فعال است
+[ ] بکاپ pg_dump و بکاپ پوشه‌ی workflows/ در Git
+[ ] کانال بکاپ خصوصی ساخته شده و بات ادمین آن است
+[ ] تست با حساب غیرادمین: دستورهای /admin کار نمی‌کنند
+[ ] سیاست حذف کپی‌رایت با کارفرما مکتوب شده
+۱۰. ریسک‌های اختصاصی n8n
+ریسک
+اثر
+کاهش
+تأخیر inline بیشتر از انتظار
+نتایج دیر می‌آیند
+Spike (فاز ۰)، ایندکس GIN، cache_time کوتاه ولی نه صفر
+حجم execution در هر تایپ
+پر شدن دیتابیس n8n
+SAVE_ON_SUCCESS=none و prune
+یک Trigger برای هر بات
+کار موازی روی workflow ورودی ممکن نیست
+Router ثابت و sub-workflow
+نبود FSM داخلی
+باگ در فرم‌های چندمرحله‌ای
+state در دیتابیس و دکمه‌ی انصراف
+تغییر آدرس webhook
+قطع شدن بات
+دامنه‌ی ثابت، نه تونل موقت
+JSON تولیدشده توسط AI خراب است
+وقت‌گیر
+ساخت workflowها به‌صورت جزئی و تست هر نود
+قفل شدن به n8n
+هزینه‌ی مهاجرت
+منطق در SQL و workflowهای مستند؛ ساختار داده مستقل از n8n است و به aiogram هم قابل انتقال است
+فیلتر شدن تونل/سرور در ایران
+قطع توسعه
+کار روی VPS خارج از ایران از ابتدا
+۱۱. پرامپت آماده برای ChatGPT / DeepSeek
+پیام اول (زمینه، یک بار در ابتدای چت):
+You are my senior n8n + Telegram Bot API engineer.
+
+Project: a Telegram music-search bot built entirely in n8n (self-hosted, Docker, PostgreSQL).
+Users upload/forward audio to the bot. The bot stores only Telegram file_id + metadata in PostgreSQL
+(files stay on Telegram servers). Users search songs, see versions (original/reverb/slowed/sped_up/
+remix/live/other) and uploaders, like tracks, and use INLINE MODE in any chat
+(@botname query -> InlineQueryResultCachedAudio sent to the chat). Admin commands for 2-3 owners.
+
+Architecture rules:
+- Exactly ONE Telegram Trigger (workflow WF-00 Router: message, callback_query, inline_query,
+  chosen_inline_result). Everything else is a sub-workflow called by Execute Workflow.
+- State machine for multi-step forms is stored in users.state / users.state_payload.
+- callback_data format: like:<id>, play:<id>, ver:<id>:<version>, ok:<id>, edit:<id>, page:<q>:<n>, adm:<cmd>.
+- Dynamic inline keyboards and answerInlineQuery (next_offset, is_personal) use the HTTP Request node
+  against the Bot API, because the Telegram node lacks them.
+- Parameterized SQL only, idempotent writes (ON CONFLICT), single-query CTEs where possible.
+- Persian user-facing texts, kept in one central place.
+
+Rules for you:
+1. Ask me which n8n version I run before giving node parameters.
+2. Never invent node parameters or fields. If unsure, say so and tell me where to verify in n8n docs.
+3. For each workflow answer in this order: (a) node list with type and purpose, (b) exact configuration
+   step by step, (c) SQL / JavaScript for Code nodes, (d) how to test it with Telegram, (e) common failure
+   points. Only after I confirm it works, offer the exportable workflow JSON.
+4. Keep it simple. No extra features beyond my spec. Challenge anything that will cause problems.
+5. Telegram constraints to respect: callback_data <= 64 bytes, inline results <= 50 per answer,
+   result id <= 64 bytes, webhook needs HTTPS.
+
+Below is the full spec (sections 2-8 of my engineering document). Confirm you understood it by
+summarizing the architecture in 8 lines and listing any questions. Do not write workflows yet.
+پیام‌های بعدی (برای هر workflow):
+Now build WF-XX <name>. Inputs: <fields from Router>. Output: <what the user should see>.
+Database schema is the one in my spec. Follow your 5-part answer format.
+اگر خطا داشتی:
+Here is the node name, its configuration screenshot/JSON, and the exact error text from the execution log: <...>.
+Explain the cause first, then give the smallest fix.
+نکات استفاده از AI
+• هر workflow را در یک پیام جدا بخواه و بعد از تست، سراغ بعدی برو.
+• بعد از هر فاز، JSON کار‌کردن workflowها را export و در Git commit کن، تا اگر AI چیزی را خراب کرد برگردی.
+• اگر ChatGPT مشخصات نودی را متفاوت از چیزی که در n8n می‌بینی گفت، آنچه n8n نشان می‌دهد درست است.
+• منبع نهایی برای نودها مستندات رسمی n8n و Telegram Bot API است

@@ -1,0 +1,1240 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "d01c9d4b-1c30-4a31-9a4a-2c3d4e5f6a7b",
+              "leftValue": "={{ $json.is_start }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        384,
+        624
+      ],
+      "id": "ecf3fa52-40e7-4e6f-876d-0755bf16e80e",
+      "name": "Is /start?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "b7cb4b00-9d44-4685-9626-6fede79192df",
+              "leftValue": "={{ $json['chat-id'] !== undefined && $json['chat-id'] !== null && $json['chat-id'] !== '' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        832,
+        432
+      ],
+      "id": "9c22f00b-7922-4f2a-909c-5dd91fe0abff",
+      "name": "User Exists?"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1056,
+        336
+      ],
+      "id": "c12f9905-e86e-4778-a0f1-9ad5c612ecbf",
+      "name": "No Operation"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Edit Fields1').first().json.chat_id }}",
+        "text": "🎵 به دنیای موسیقی خوش آمدید 🎵\n\nسلام دوست عزیز 👋\nدر این ربات می‌توانید آهنگ‌های موردعلاقه خود را آپلود کنید و آرشیو موسیقی شخصی خود را بسازید.\n\n✨ امکانات ربات:\n- 🎧 آپلود و ذخیره آهنگ‌ها\n- 🎤 ثبت نام آهنگ و خواننده\n- 📚 ساخت آرشیو شخصی موسیقی\n\n📌 نکته مهم:\nهر کاربر می‌تواند حداکثر ۱۰ آهنگ در ربات ثبت کند.\n\n👇 از منوی زیر شروع کنید.",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "🎵 آپلود آهنگ",
+                    "additionalFields": {
+                      "callback_data": "upload_music"
+                    }
+                  },
+                  {
+                    "text": "📚 آهنگ‌های من",
+                    "additionalFields": {
+                      "callback_data": "my_music"
+                    }
+                  },
+                  {
+                    "text": "❓ راهنمای ربات",
+                    "additionalFields": {
+                      "callback_data": "help"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1280,
+        528
+      ],
+      "id": "195903f8-8b0a-45dd-9ed3-89ce6ec24d71",
+      "name": "Send Welcome Message",
+      "webhookId": "0b61f9ec-4ab1-40ce-ac9f-450d908d929f",
+      "credentials": {
+        "telegramApi": {
+          "id": "zWJxnH0Gcxl2jEJD",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message",
+          "callback_query"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -288,
+        1104
+      ],
+      "id": "66483637-18be-4a2a-984b-66dffd1947c0",
+      "name": "Telegram Trigger1",
+      "webhookId": "9ad335aa-b335-4e17-af2c-045b51935af6",
+      "credentials": {
+        "telegramApi": {
+          "id": "zWJxnH0Gcxl2jEJD",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cec44da8-1371-4f50-8592-93a2a5a04f36",
+              "name": "chat_id",
+              "value": "={{ $json.message.chat.id }}",
+              "type": "string"
+            },
+            {
+              "id": "a501ced5-310a-41a5-a72a-7caabf2d4284",
+              "name": "is_start",
+              "value": "={{ /^\\/start(?:@\\w+)?(?:\\s|$)/.test($json.message.text ?? '') }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        160,
+        624
+      ],
+      "id": "41ab938f-d3b0-459d-a70d-7a4b8430e749",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1ybB3iAULGJQK4E8PoAiHWplydL_MvSh0JgDleLL9IQw",
+          "mode": "list",
+          "cachedResultName": "Telegram bot user",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ybB3iAULGJQK4E8PoAiHWplydL_MvSh0JgDleLL9IQw/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ybB3iAULGJQK4E8PoAiHWplydL_MvSh0JgDleLL9IQw/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "chat-id",
+              "lookupValue": "=={{ $('Edit Fields1').first().json.chat_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        608,
+        432
+      ],
+      "id": "1cbf4f78-1a6e-4d75-b98d-752707b1d4b5",
+      "name": "Get row(s) in sheet1",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "uxHf5rgq7xJxOkdD",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1ybB3iAULGJQK4E8PoAiHWplydL_MvSh0JgDleLL9IQw",
+          "mode": "list",
+          "cachedResultName": "Telegram bot user",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ybB3iAULGJQK4E8PoAiHWplydL_MvSh0JgDleLL9IQw/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ybB3iAULGJQK4E8PoAiHWplydL_MvSh0JgDleLL9IQw/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat-id": "=={{ $('Edit Fields1').first().json.chat_id }}"
+          },
+          "matchingColumns": [
+            "chat-id"
+          ],
+          "schema": [
+            {
+              "id": "chat-id",
+              "displayName": "chat-id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1056,
+        528
+      ],
+      "id": "712b998f-26c2-4fc1-90ae-04aab13b3036",
+      "name": "Append row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "uxHf5rgq7xJxOkdD",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.message !== undefined }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    },
+                    "id": "c9368340-dfa3-470b-b267-c538779bdef2"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Message"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "48f4e41f-e0ee-4000-8a2f-7a9c32a3d872",
+                    "leftValue": "={{ $json.callback_query !== undefined }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Callback Query"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        -64,
+        1104
+      ],
+      "id": "40bce61b-2cb7-416e-9afc-f641d87f58f0",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst callback = $json.callback_query;\n\nif (!callback) {\n  throw new Error('Callback query not found');\n}\n\nreturn {\n  json: {\n    chat_id: callback.message.chat.id,\n    user_id: callback.from.id,\n    callback_query_id: callback.id,\n    action: callback.data,\n    message_id: callback.message.message_id,\n  },\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        1104
+      ],
+      "id": "4d8217de-6382-4345-a361-0e3d31d50278",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "upload_music",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "bff29d72-6865-4b34-ac16-859f86692452"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "0"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "dcfdb300-d559-4c12-a14c-64fd9db2083f",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "my_music",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "1"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "e83e7779-3ed0-4731-b93e-7e08add94275",
+                    "leftValue": "{{ $json.action }}",
+                    "rightValue": "=help",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "2"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        384,
+        1168
+      ],
+      "id": "3e4ad1bb-ec6f-4548-9870-2387a2af2972",
+      "name": "Switch1",
+      "executeOnce": false,
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "resource": "callback",
+        "queryId": "={{ $('Code in JavaScript').first().json.callback_query_id }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        608,
+        1184
+      ],
+      "id": "84b6e9fd-4d8b-4e7f-bb11-c2b82637c9f9",
+      "name": "Answer Query a callback",
+      "webhookId": "e6d1ca88-0704-40e5-bba0-f878b34736a3",
+      "credentials": {
+        "telegramApi": {
+          "id": "zWJxnH0Gcxl2jEJD",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger1').first().json.callback_query.message.chat.id }}",
+        "text": "🎵 آپلود آهنگ جدید\n\nلطفاً فایل آهنگ موردنظرت رو ارسال کن.\n\n📎 می‌تونی آهنگ رو به‌صورت Audio یا فایل ارسال کنی.\n\n📌 حداکثر ظرفیت شما: ۱۰ آهنگ",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1056,
+        1184
+      ],
+      "id": "9bcb6434-e176-4c2d-9ee2-5db9718ba55b",
+      "name": "Send a text message",
+      "webhookId": "8c5d216b-025c-4c32-8a08-c7589c19802e",
+      "credentials": {
+        "telegramApi": {
+          "id": "zWJxnH0Gcxl2jEJD",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1ybB3iAULGJQK4E8PoAiHWplydL_MvSh0JgDleLL9IQw",
+          "mode": "list",
+          "cachedResultName": "Telegram bot user",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ybB3iAULGJQK4E8PoAiHWplydL_MvSh0JgDleLL9IQw/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1866255073,
+          "mode": "list",
+          "cachedResultName": "Upload Sessions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ybB3iAULGJQK4E8PoAiHWplydL_MvSh0JgDleLL9IQw/edit#gid=1866255073"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "={{ $('Code in JavaScript').first().json.chat_id }}",
+            "status": "awaiting_audio",
+            "created_at": "={{ $now.toISO() }}",
+            "updated_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "chat_id"
+          ],
+          "schema": [
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "file_id",
+              "displayName": "file_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "file_unique_id",
+              "displayName": "file_unique_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "file_name",
+              "displayName": "file_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "mime_type",
+              "displayName": "mime_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "file_size",
+              "displayName": "file_size",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "duration",
+              "displayName": "duration",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "song_name",
+              "displayName": "song_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "artist_name",
+              "displayName": "artist_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        832,
+        1184
+      ],
+      "id": "6e91a19f-b87d-4eab-b8b4-5b1adbbc38f1",
+      "name": "Start upload Session",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "uxHf5rgq7xJxOkdD",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst message = $json.message;\n\nif (!message) {\n  return {\n    json: {\n      is_audio: false,\n      reason: 'message_not_found',\n    },\n  };\n}\n\nconst audio = message.audio;\nconst document = message.document;\n\n// Accept native Telegram audio or audio documents.\nlet media = null;\nlet mediaType = null;\n\nif (audio) {\n  media = audio;\n  mediaType = 'audio';\n} else if (document) {\n  const mimeType = document.mime_type ?? '';\n  const fileName = document.file_name ?? '';\n\n  const isAudioDocument =\n    mimeType.toLowerCase().startsWith('audio/') ||\n    /\\.(mp3|m4a|aac|flac|wav|ogg|opus|wma)$/i.test(fileName);\n\n  if (isAudioDocument) {\n    media = document;\n    mediaType = 'document';\n  }\n}\n\nif (!media) {\n  return {\n    json: {\n      is_audio: false,\n      chat_id: String(message.chat.id),\n      reason: 'unsupported_message_type',\n    },\n  };\n}\n\nreturn {\n  json: {\n    is_audio: true,\n    chat_id: String(message.chat.id),\n    user_id: String(message.from.id),\n\n    file_id: media.file_id,\n    file_unique_id: media.file_unique_id ?? '',\n\n    file_name:\n      media.file_name ??\n      audio?.title ??\n      'unknown_audio',\n\n    mime_type: media.mime_type ?? '',\n    file_size: String(media.file_size ?? ''),\n    duration: String(audio?.duration ?? ''),\n\n    media_type: mediaType,\n    telegram_message_id: String(message.message_id),\n\n    uploaded_at: new Date().toISOString(),\n  },\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        816
+      ],
+      "id": "802a86da-bf6a-4c39-9e06-aa6688aaf9c2",
+      "name": "Extract Audio Metadata"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "de83df73-9555-4e46-982a-ee5e774444fa",
+              "leftValue": "={{ $json.is_audio.toBoolean() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        832,
+        816
+      ],
+      "id": "305461c2-6b60-4f68-acc3-7d1c3509f584",
+      "name": "Is Audio?"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1056,
+        912
+      ],
+      "id": "8e6299fe-7163-4d4e-9098-db92658cdfe3",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1ybB3iAULGJQK4E8PoAiHWplydL_MvSh0JgDleLL9IQw",
+          "mode": "list",
+          "cachedResultName": "Telegram bot user",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ybB3iAULGJQK4E8PoAiHWplydL_MvSh0JgDleLL9IQw/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1866255073,
+          "mode": "list",
+          "cachedResultName": "Upload Sessions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ybB3iAULGJQK4E8PoAiHWplydL_MvSh0JgDleLL9IQw/edit#gid=1866255073"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "chat_id",
+              "lookupValue": "={{ $('Extract Audio Metadata').first().json.chat_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1056,
+        720
+      ],
+      "id": "319888ea-b8db-48cf-b496-696f5a3f1649",
+      "name": "Get Upload Session",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "uxHf5rgq7xJxOkdD",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "37f3d0c6-8def-429c-9e36-807a2a2d1e28",
+              "leftValue": "={{ $json.status === 'awaiting_audio'.toBoolean() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1280,
+        720
+      ],
+      "id": "666416e9-e6fa-4411-80e9-42250316d9e3",
+      "name": "Is Awaiting Audio?"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1ybB3iAULGJQK4E8PoAiHWplydL_MvSh0JgDleLL9IQw",
+          "mode": "list",
+          "cachedResultName": "Telegram bot user",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ybB3iAULGJQK4E8PoAiHWplydL_MvSh0JgDleLL9IQw/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1866255073,
+          "mode": "list",
+          "cachedResultName": "Upload Sessions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ybB3iAULGJQK4E8PoAiHWplydL_MvSh0JgDleLL9IQw/edit#gid=1866255073"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "=={{ $('Extract Audio Metadata').first().json.chat_id }}",
+            "status": "awaiting_song_name",
+            "file_id": "={{ $('Extract Audio Metadata').first().json.file_id }}",
+            "file_unique_id": "={{ $('Extract Audio Metadata').first().json.file_unique_id }}",
+            "file_name": "={{ $('Extract Audio Metadata').first().json.file_name }}",
+            "mime_type": "={{ $('Extract Audio Metadata').first().json.mime_type }}",
+            "file_size": "={{ $('Extract Audio Metadata').first().json.file_size }}",
+            "duration": "={{ $('Extract Audio Metadata').first().json.duration }}",
+            "updated_at": "={{ $('Extract Audio Metadata').first().json.uploaded_at }}"
+          },
+          "matchingColumns": [
+            "chat_id"
+          ],
+          "schema": [
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "file_id",
+              "displayName": "file_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "file_unique_id",
+              "displayName": "file_unique_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "file_name",
+              "displayName": "file_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "mime_type",
+              "displayName": "mime_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "file_size",
+              "displayName": "file_size",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "duration",
+              "displayName": "duration",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "song_name",
+              "displayName": "song_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "artist_name",
+              "displayName": "artist_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1504,
+        624
+      ],
+      "id": "8291a957-112b-40da-8994-f249a9c2ffbb",
+      "name": "Save Audio Metadata",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "uxHf5rgq7xJxOkdD",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Extract Audio Metadata').first().json.chat_id }}",
+        "text": "✅ آهنگ با موفقیت دریافت شد!\n\n🎵 حالا لطفاً نام آهنگ رو ارسال کن.\n\nمثلاً:\n`Shape of You`",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1728,
+        624
+      ],
+      "id": "79a0a1b2-3455-4a56-a62f-83ea9a8926db",
+      "name": "Send a text message1",
+      "webhookId": "1c6a9bb7-30f9-4c5b-9915-b021ece2bff0",
+      "credentials": {
+        "telegramApi": {
+          "id": "zWJxnH0Gcxl2jEJD",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Extract Audio Metadata').first().json.chat_id }}",
+        "text": "⚠️ برای آپلود آهنگ، ابتدا از منوی اصلی روی «آپلود آهنگ» بزن.  \nسپس فایل آهنگت رو ارسال کن.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1504,
+        816
+      ],
+      "id": "7f2f8944-70aa-4d7b-84ed-6ac87df2730a",
+      "name": "Send a text message2",
+      "webhookId": "8d443858-8f8a-459b-abae-4bc03b837753",
+      "credentials": {
+        "telegramApi": {
+          "id": "zWJxnH0Gcxl2jEJD",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Is /start?": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract Audio Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "User Exists?": {
+      "main": [
+        [
+          {
+            "node": "No Operation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger1": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Is /start?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet1": {
+      "main": [
+        [
+          {
+            "node": "User Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Send Welcome Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Switch1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Switch1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch1": {
+      "main": [
+        [
+          {
+            "node": "Answer Query a callback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Answer Query a callback": {
+      "main": [
+        [
+          {
+            "node": "Start upload Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start upload Session": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Audio Metadata": {
+      "main": [
+        [
+          {
+            "node": "Is Audio?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Audio?": {
+      "main": [
+        [
+          {
+            "node": "Get Upload Session",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Upload Session": {
+      "main": [
+        [
+          {
+            "node": "Is Awaiting Audio?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Awaiting Audio?": {
+      "main": [
+        [
+          {
+            "node": "Save Audio Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Audio Metadata": {
+      "main": [
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "bb2c6d76e00cfb1788c34065777c8fcec002f44ec2e8900d5aa8f049163c98f8"
+  }
+}
